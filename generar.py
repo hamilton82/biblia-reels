@@ -17,13 +17,13 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).parent
 W, H = 1080, 1920
-VOICES = [
+VOICES_ES = [
     "es-VE-SebastianNeural",
     "es-MX-JorgeNeural",
     "es-ES-AlvaroNeural",
     "es-AR-TomasNeural",
 ]
-CTA_TEXTO = "¿Quieres aprender más de la Biblia? Descarga Biblia gratis desde el enlace de la biografía."
+CTA_ES = "¿Quieres aprender más de la Biblia? Descarga Biblia gratis desde el enlace de la biografía."
 
 # Ganchos: se ven Y se escuchan en los primeros segundos (retencion inicial)
 HOOKS = [
@@ -58,6 +58,118 @@ PIES = [
     "Guardalo para hoy",
     "Etiqueta a alguien que necesita esto",
 ]
+
+# Configuración por idioma: versículos, voces, textos y caption
+IDIOMAS = {
+    "es": {
+        "versos": "verses.json",
+        "voces": VOICES_ES,
+        "hooks": HOOKS,
+        "pies": PIES,
+        "cta": CTA_ES,
+        "cta_titulo": "¿Quieres aprender más de la Biblia?",
+        "cta_boton": "Descarga Biblia+",
+        "cta_enlace": "Enlace en la biografía",
+        "pregunta": "¿Cuál es tu versículo favorito? Comenta 👇",
+        "descarga": "📲 Descarga Biblia+ gratis — enlace en la biografía",
+        "hashtags": "#biblia #versiculo #jesus #fe #dios #palabradedios #oracion "
+                    "#bibleverse #faith #christian",
+    },
+    "en": {
+        "versos": "verses_en.json",
+        "voces": [
+            "en-US-GuyNeural",
+            "en-US-ChristopherNeural",
+            "en-US-EricNeural",
+            "en-GB-OliverNeural",
+        ],
+        "hooks": [
+            "If you're tired today, read this",
+            "It's no accident you're seeing this",
+            "Save this for when you need it",
+            "The verse you needed today",
+            "God has a message for you today",
+            "Nobody has told you this today",
+            "This will change your day",
+            "The promise you forgot",
+            "Read this before you sleep",
+            "God has not abandoned you",
+            "This will give you peace right now",
+            "If you're afraid, pay attention",
+            "Jesus said this and we forgot it",
+            "Never stop believing",
+            "Read this and breathe",
+            "The word that was missing today",
+            "This is what the Bible says about you",
+            "Stop for 10 seconds and read",
+            "The best advice in the Bible",
+            "If you're alone, look at this",
+        ],
+        "pies": [
+            "Comment your favorite verse",
+            "Share with someone who needs it today",
+            "Type AMEN if you believe this",
+            "Follow us: tomorrow's verse is for you",
+            "Save it for today",
+            "Tag someone who needs this",
+        ],
+        "cta": "Do you want to learn more about the Bible? Download Bible+ for free from the link in our bio.",
+        "cta_titulo": "Do you want to learn more about the Bible?",
+        "cta_boton": "Download Bible+",
+        "cta_enlace": "Link in bio",
+        "pregunta": "What's your favorite verse? Comment 👇",
+        "descarga": "📲 Download Bible+ for free — link in bio",
+        "hashtags": "#bible #verse #jesus #faith #god #wordofgod #prayer "
+                    "#bibleverse #christian #dailyverse",
+    },
+    "fr": {
+        "versos": "verses_fr.json",
+        "voces": [
+            "fr-FR-YvesNeural",
+            "fr-FR-YvetteNeural",
+            "fr-CA-JeanNeural",
+            "fr-CA-SylvieNeural",
+        ],
+        "hooks": [
+            "Si tu es fatigué aujourd'hui, lis ceci",
+            "Ce n'est pas un hasard que tu vois ça",
+            "Garde-le pour quand tu en auras besoin",
+            "Le verset dont tu avais besoin aujourd'hui",
+            "Dieu a un message pour toi aujourd'hui",
+            "Personne ne t'a dit ça aujourd'hui",
+            "Cela changera ta journée",
+            "La promesse que tu avais oubliée",
+            "Lis ceci avant de dormir",
+            "Dieu ne t'a pas abandonné",
+            "Cela te donnera la paix tout de suite",
+            "Si tu as peur, fais attention",
+            "Jésus a dit ça et nous l'avons oublié",
+            "Ne cesse jamais de croire",
+            "Lis ceci et respire",
+            "La parole qui te manquait aujourd'hui",
+            "Voici ce que la Bible dit de toi",
+            "Arrête-toi 10 secondes et lis",
+            "Le meilleur conseil de la Bible",
+            "Si tu es seul, regarde ceci",
+        ],
+        "pies": [
+            "Commente ton verset préféré",
+            "Partage avec celui qui en a besoin aujourd'hui",
+            "Écris AMÉN si tu crois en ça",
+            "Suis-nous : le verset de demain est pour toi",
+            "Garde-le pour aujourd'hui",
+            "Étiquette quelqu'un qui a besoin de ça",
+        ],
+        "cta": "Tu veux en savoir plus sur la Bible ? Télécharge Biblia+ gratuitement depuis le lien de notre bio.",
+        "cta_titulo": "Tu veux en savoir plus sur la Bible ?",
+        "cta_boton": "Télécharge Biblia+",
+        "cta_enlace": "Lien dans la bio",
+        "pregunta": "Quel est ton verset préféré ? Commente 👇",
+        "descarga": "📲 Télécharge Biblia+ gratuitement — lien dans la bio",
+        "hashtags": "#bible #verset #jesus #foi #dieu #parledieu #priere "
+                    "#bibleverse #chretien #versetdujour",
+    },
+}
 
 PALETAS = [
     ((18, 30, 68), (75, 20, 90), (100, 120, 230)),
@@ -233,21 +345,21 @@ def render_base(idx, pie):
     return img
 
 
-def render_cta(idx):
+def render_cta(idx, lang):
     img = fondo((idx + 5) % 997)
     d = ImageDraw.Draw(img)
     marca_superior(d)
     grande = fuente(72)
-    lineas = envolver("¿Quieres aprender más de la Biblia?", grande, W - 160)
+    lineas = envolver(lang["cta_titulo"], grande, W - 160)
     y = H // 2 - 220
     for linea in lineas:
         d.text((W // 2, y), linea, font=grande, fill=(245, 242, 232), anchor="mm")
         y += 92
     botón = fuente(60)
     d.rounded_rectangle([W // 2 - 340, y + 50, W // 2 + 340, y + 170], radius=28, fill=(30, 160, 80))
-    d.text((W // 2, y + 110), "Descarga Biblia+", font=botón, fill=(255, 255, 255), anchor="mm")
+    d.text((W // 2, y + 110), lang["cta_boton"], font=botón, fill=(255, 255, 255), anchor="mm")
     enlace = fuente(42)
-    d.text((W // 2, y + 240), "Enlace en la biografía", font=enlace, fill=(212, 175, 90), anchor="mm")
+    d.text((W // 2, y + 240), lang["cta_enlace"], font=enlace, fill=(212, 175, 90), anchor="mm")
     flecha = fuente(70)
     d.text((W // 2, y + 345), "↑", font=flecha, fill=(212, 175, 90, 255), anchor="mm")
     return img
@@ -274,7 +386,7 @@ async def tts(texto, ruta_mp3, voz):
         await comunicado.save(str(ruta_mp3))
     except Exception as e:
         print(f"Aviso: voz {voz} fallo ({e}); uso la por defecto.")
-        comunicado = edge_tts.Communicate(texto, VOICES[0], rate="-5%")
+        comunicado = edge_tts.Communicate(texto, VOICES_ES[0], rate="-5%")
         await comunicado.save(str(ruta_mp3))
 
 
@@ -489,6 +601,8 @@ def main():
     parser.add_argument("--salida", default=str(ROOT / "media"))
     parser.add_argument("--nombre", default=None)
     parser.add_argument("--indice", type=int, default=None)
+    parser.add_argument("--idioma", choices=sorted(IDIOMAS), default=None,
+                        help="Idioma del reel; si se omite, rota es/en/fr automáticamente")
     args = parser.parse_args()
 
     salida = Path(args.salida)
@@ -496,23 +610,34 @@ def main():
     tmp = ROOT / "build"
     tmp.mkdir(exist_ok=True)
 
-    versos = json.loads((ROOT / "verses.json").read_text(encoding="utf-8"))
+    # Estado por idioma (migra el formato antiguo {"ultimo": n})
     estado_path = ROOT / "estado.json"
-    ultimo = -1
+    estado = {}
     if estado_path.exists():
-        ultimo = json.loads(estado_path.read_text(encoding="utf-8")).get("ultimo", -1)
+        estado = json.loads(estado_path.read_text(encoding="utf-8"))
+    if "ultimo" in estado:
+        estado.setdefault("es", estado.pop("ultimo"))
+
+    idioma = args.idioma or ["es", "en", "fr"][estado.get("runs", 0) % 3]
+    lang = IDIOMAS[idioma]
+
+    versos = json.loads((ROOT / lang["versos"]).read_text(encoding="utf-8"))
+    ultimo = estado.get(idioma, -1)
     if args.indice is not None:
         indice = args.indice % len(versos)
     else:
         indice = (ultimo + 1) % len(versos)
-        estado_path.write_text(json.dumps({"ultimo": indice}), encoding="utf-8")
+        estado[idioma] = indice
+        estado["runs"] = estado.get("runs", 0) + 1
+        estado_path.write_text(json.dumps(estado, ensure_ascii=False), encoding="utf-8")
     verso = versos[indice]
-    print(f"Versículo {indice + 1}/{len(versos)}: {verso['ref']}")
+    print(f"[{idioma}] Versículo {indice + 1}/{len(versos)}: {verso['ref']}")
 
     rng = random.Random(indice * 17 + 5)
-    hook = rng.choice(HOOKS)
-    pie = rng.choice(PIES)
-    voz = VOICES[indice % len(VOICES)]
+    hook = rng.choice(lang["hooks"])
+    pie = rng.choice(lang["pies"])
+    voces = lang["voces"]
+    voz = voces[indice % len(voces)]
     print(f"Gancho: {hook} | Pie: {pie} | Voz: {voz}")
 
     cuerpo, lineas, y0 = composicion_versiculo(verso["texto"])
@@ -541,7 +666,7 @@ def main():
         p_gold.append(rg)
 
     p_cta = tmp / "cta.png"
-    render_cta(indice).save(p_cta)
+    render_cta(indice, lang).save(p_cta)
 
     # Voz: gancho, verso, cta (cada uno con su duracion real)
     p_voz_h = tmp / "voz_gancho.mp3"
@@ -549,7 +674,7 @@ def main():
     p_voz_c = tmp / "voz_cta.mp3"
     asyncio.run(tts(hook + ".", p_voz_h, voz))
     asyncio.run(tts(f"{verso['texto']}. {verso['ref']}.", p_voz_v, voz))
-    asyncio.run(tts(CTA_TEXTO, p_voz_c, voz))
+    asyncio.run(tts(lang["cta"], p_voz_c, voz))
 
     dur_h = duracion_mp3(p_voz_h) + 0.6
     dur_v = max(duracion_mp3(p_voz_v) + 3.4, 13.0)
@@ -620,10 +745,9 @@ def main():
     caption = (
         f"{hook}.\n\n"
         f"“{verso['texto']}”\n\n-- {verso['ref']} --\n\n"
-        f"¿Cuál es tu versículo favorito? Comenta 👇\n\n"
-        f"📲 Descarga Biblia+ gratis — enlace en la biografía\n\n"
-        f"#biblia #versiculo #jesus #fe #dios #palabradedios #oracion "
-        f"#bibleverse #faith #christian"
+        f"{lang['pregunta']}\n\n"
+        f"{lang['descarga']}\n\n"
+        f"{lang['hashtags']}"
     )
     (tmp / "caption.txt").write_text(caption, encoding="utf-8")
     print(f"VIDEO: {p_video}")
