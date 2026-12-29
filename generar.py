@@ -17,9 +17,47 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).parent
 W, H = 1080, 1920
-VOICE = "es-VE-SebastianNeural"
-PLAY_URL = "https://play.google.com/store/apps/details?id=com.santabiblia.santa_biblia"
+VOICES = [
+    "es-VE-SebastianNeural",
+    "es-MX-JorgeNeural",
+    "es-ES-AlvaroNeural",
+    "es-AR-TomasNeural",
+]
 CTA_TEXTO = "¿Quieres aprender más de la Biblia? Descarga Biblia gratis desde el enlace de la biografía."
+
+# Ganchos: se ven Y se escuchan en los primeros segundos (retencion inicial)
+HOOKS = [
+    "Si hoy estás cansado, lee esto",
+    "No es casualidad que estés viendo esto",
+    "Guárdalo para cuando lo necesites",
+    "El versículo que necesitabas hoy",
+    "Dios tiene un mensaje para ti hoy",
+    "Nadie te ha dicho esto hoy",
+    "Esto cambiará tu día",
+    "La promesa que habías olvidado",
+    "Lee esto antes de dormir",
+    "Dios no te ha abandonado",
+    "Esto te dará paz ahora mismo",
+    "Si tienes miedo, presta atención",
+    "Jesús dijo esto y lo olvidamos",
+    "Nunca dejes de creer",
+    "Lee esto y respira",
+    "La palabra que faltaba hoy",
+    "Esto es lo que la Biblia dice de ti",
+    "Párate 10 segundos y lee",
+    "El consejo más valioso de la Biblia",
+    "Si estás solo, mira esto",
+]
+
+# Pies de pantalla: invitan a comentar/compartir (interaccion sube el alcance)
+PIES = [
+    "Comenta tu versículo favorito",
+    "Comparte con quien lo necesite hoy",
+    "Escribe AMEN si crees en esto",
+    "Síguenos: el versículo de mañana es para ti",
+    "Guardalo para hoy",
+    "Etiqueta a alguien que necesita esto",
+]
 
 PALETAS = [
     ((18, 30, 68), (75, 20, 90), (100, 120, 230)),
@@ -122,22 +160,76 @@ def marca_superior(d):
     diamante(d, W // 2 + ancho + 40, 160, 12, (200, 180, 120))
 
 
-def render_versiculo(ref, texto, idx):
-    img = fondo(idx)
+def capa_rgba():
+    return Image.new("RGBA", (W, H), (0, 0, 0, 0))
+
+
+def dibujar_linea(img, texto, font, y, color=(245, 242, 232, 255)):
     d = ImageDraw.Draw(img)
-    marca_superior(d)
+    d.text((W // 2 + 3, y + 3), texto, font=font, fill=(0, 0, 0, 170), anchor="mm")
+    d.text((W // 2, y), texto, font=font, fill=color, anchor="mm")
+
+
+def capa_hook(texto):
+    """Gancho grande para los primeros segundos."""
+    f = fuente(94)
+    lineas = envolver(texto.upper(), f, W - 140)
+    while (len(lineas) > 3 or any(f.getlength(l) > W - 140 for l in lineas)) and f.size > 44:
+        f = fuente(f.size - 6)
+        lineas = envolver(texto.upper(), f, W - 140)
+    paso = int(f.size * 1.22)
+    bloque = len(lineas) * paso
+    y0 = int(H * 0.36) - bloque // 2
+    img = capa_rgba()
+    for i, linea in enumerate(lineas):
+        dibujar_linea(img, linea, f, y0 + i * paso, color=(250, 247, 238, 255))
+    d = ImageDraw.Draw(img)
+    bar_y = y0 + bloque + 34
+    ancho_bar = min(int(max(f.getlength(l) for l in lineas)) + 80, W - 200)
+    d.rounded_rectangle(
+        [W // 2 - ancho_bar // 2, bar_y, W // 2 + ancho_bar // 2, bar_y + 12],
+        radius=6, fill=(212, 175, 90, 255),
+    )
+    return img
+
+
+def composicion_versiculo(texto):
+    """Devuelve (fuente, lineas, y0) con el texto centrado en el hueco disponible."""
     cuerpo = fuente(64)
     lineas = envolver(f"“{texto}”", cuerpo, W - 160)
-    while len(lineas) * 82 > H - 560 and cuerpo.size > 40:
+    while len(lineas) * 82 > H - 700 and cuerpo.size > 40:
         cuerpo = fuente(cuerpo.size - 4)
         lineas = envolver(f"“{texto}”", cuerpo, W - 160)
-    y = H // 2 - len(lineas) * 41 - 40
-    for linea in lineas:
-        d.text((W // 2 + 3, y + 3), linea, font=cuerpo, fill=(0, 0, 0), anchor="mm")
-        d.text((W // 2, y), linea, font=cuerpo, fill=(245, 242, 232), anchor="mm")
-        y += 82
-    fref = fuente(52)
-    d.text((W // 2, y + 60), ref, font=fref, fill=(212, 175, 90), anchor="mm")
+    y0 = H // 2 - (len(lineas) * 82) // 2 - 10
+    return cuerpo, lineas, y0
+
+
+def capa_verso(cuerpo, lineas, y0, color=(245, 242, 232, 255)):
+    img = capa_rgba()
+    for i, linea in enumerate(lineas):
+        dibujar_linea(img, linea, cuerpo, y0 + i * 82, color=color)
+    return img
+
+
+def capa_ref(ref, y):
+    img = capa_rgba()
+    dibujar_linea(img, ref, fuente(52), y, color=(212, 175, 90, 255))
+    return img
+
+
+def render_base(idx, pie):
+    """Fondo con marca superior y texto de llamada a la accion (siempre visible)."""
+    img = fondo(idx).convert("RGBA")
+    d = ImageDraw.Draw(img)
+    marca_superior(d)
+    fpie = fuente(42, negrita=False)
+    ancho = fpie.getlength(pie)
+    y = H - 230
+    d.rounded_rectangle(
+        [W // 2 - ancho // 2 - 34, y - 34, W // 2 + ancho // 2 + 34, y + 34],
+        radius=34, fill=(0, 0, 0, 90), outline=(212, 175, 90, 160), width=2,
+    )
+    d.text((W // 2, y), pie, font=fpie, fill=(235, 228, 210, 255), anchor="mm")
     return img
 
 
@@ -156,12 +248,34 @@ def render_cta(idx):
     d.text((W // 2, y + 110), "Descarga Biblia+", font=botón, fill=(255, 255, 255), anchor="mm")
     enlace = fuente(42)
     d.text((W // 2, y + 240), "Enlace en la biografía", font=enlace, fill=(212, 175, 90), anchor="mm")
+    flecha = fuente(70)
+    d.text((W // 2, y + 345), "↑", font=flecha, fill=(212, 175, 90, 255), anchor="mm")
     return img
 
 
-async def tts(texto, ruta_mp3):
-    comunicado = edge_tts.Communicate(texto, VOICE, rate="-5%")
-    await comunicado.save(str(ruta_mp3))
+def capa_barra(color):
+    """Barra de progreso de 10px en el borde superior (se desplaza con overlay)."""
+    img = capa_rgba()
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, W - 1, 9], fill=color)
+    return img
+
+
+def capa_pista():
+    img = capa_rgba()
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, W - 1, 9], fill=(255, 255, 255, 45))
+    return img
+
+
+async def tts(texto, ruta_mp3, voz):
+    try:
+        comunicado = edge_tts.Communicate(texto, voz, rate="-5%")
+        await comunicado.save(str(ruta_mp3))
+    except Exception as e:
+        print(f"Aviso: voz {voz} fallo ({e}); uso la por defecto.")
+        comunicado = edge_tts.Communicate(texto, VOICES[0], rate="-5%")
+        await comunicado.save(str(ruta_mp3))
 
 
 def duracion_mp3(ruta):
@@ -190,7 +304,7 @@ def nota(freq, dur, rate, ataque=0.02, decaimiento=4.0, harmonicos=(1.0, 0.32, 0
     return audio * 0.35
 
 
-def generar_musica(ruta_wav, segundos, bpm=66):
+def generar_musica(segundos, bpm=66):
     rate = 44100
     n = int(rate * segundos)
     t = np.arange(n) / rate
@@ -237,22 +351,137 @@ def generar_musica(ruta_wav, segundos, bpm=66):
     fade_out = int(1.6 * rate)
     mezcla[-fade_out:] *= np.linspace(1, 0, fade_out)
     pico = np.max(np.abs(mezcla)) or 1.0
-    mezcla = mezcla / pico * 0.62
-    mezcla = mezcla + np.random.normal(0, 0.0015, n)
-    pcm = (mezcla * 32767).astype(np.int16)
-    with wave.open(str(ruta_wav), "wb") as w:
+    return mezcla / pico * 0.62
+
+
+def escribir_wav(ruta, mezcla, rate=44100):
+    mezcla = mezcla + np.random.normal(0, 0.0015, len(mezcla))
+    pcm = (np.clip(mezcla, -1, 1) * 32767).astype(np.int16)
+    with wave.open(str(ruta), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(pcm.tobytes())
 
 
+def generar_whoosh(ruta, dur=0.8, rate=44100):
+    """Swoosh de transicion: barrido de ruido + tono ascendente."""
+    n = int(rate * dur)
+    t = np.arange(n) / rate
+    ruido = np.random.normal(0, 1, n)
+    f0, f1 = 240.0, 1500.0
+    fase = 2 * math.pi * (f0 * t + (f1 - f0) / (2 * dur) * t ** 2)
+    tono = 0.4 * np.sin(fase)
+    env = np.sin(math.pi * t / dur) ** 2
+    x = (ruido * 0.6 + tono) * env
+    k = np.ones(60) / 60
+    x = np.convolve(x, k, mode="same")
+    pico = np.max(np.abs(x)) or 1.0
+    escribir_wav(ruta, x / pico * 0.45, rate)
+
+
 def ffmpeg(*args):
     exe = imageio_ffmpeg.get_ffmpeg_exe()
     r = subprocess.run([exe, "-y", *map(str, args)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        print(r.stderr[-3000:] if r.stderr else "ffmpeg error")
+        print(r.stderr[-4000:] if r.stderr else "ffmpeg error")
         sys.exit(1)
+
+
+def plan_tiempos(inicio, fin, n_lineas):
+    """Lineas entre [inicio, fin] y la referencia al final. Devuelve (tiempos, t_ref, paso)."""
+    if n_lineas <= 0:
+        return [], fin, 1.0
+    paso = (fin - inicio) / n_lineas
+    paso = max(0.4, min(2.4, paso))
+    if inicio + (n_lineas - 1) * paso > fin:
+        paso = (fin - inicio) / max(n_lineas - 1, 1)
+    tiempos = [inicio + i * paso for i in range(n_lineas)]
+    t_ref = min(inicio + n_lineas * paso + 0.5, fin + 0.7)
+    return tiempos, t_ref, paso
+
+
+def construir_filter(cfg):
+    """cfg: dict con todos los indices y tiempos. Devuelve el filter_complex."""
+    p = []
+    n = cfg["n"]
+    dur_h, dur_v, dur_c, total = cfg["dur_h"], cfg["dur_v"], cfg["dur_c"], cfg["total"]
+    scene1 = dur_h + dur_v
+
+    # Fondo con zoom lento (ken burns)
+    p.append(f"[0:v]zoompan=z='1+0.06*on/{cfg['frames_1']}':d=1:s={W}x{H}:fps=30,format=yuv420p[bg]")
+    # Gancho: visible hasta que termina de hablarse
+    p.append(
+        f"[1:v]format=rgba,fade=t=in:st=0:d=0.30:alpha=1,"
+        f"fade=t=out:st={dur_h - 0.05:.2f}:d=0.40:alpha=1[hook]"
+    )
+    p.append(f"[bg][hook]overlay=enable='between(t,0,{dur_h + 0.5:.2f})'[s0]")
+    actual = "s0"
+    # Lineas blancas (se quedan)
+    for i in range(n):
+        t = cfg["tiempos"][i]
+        p.append(f"[{2 + i}:v]format=rgba,fade=t=in:st={t:.2f}:d=0.30:alpha=1[l{i}]")
+        p.append(f"[{actual}][l{i}]overlay=enable='gte(t,{t:.2f})'[s{i + 1}]")
+        actual = f"s{i + 1}"
+    # Referencia
+    p.append(f"[{2 + n}:v]format=rgba,fade=t=in:st={cfg['t_ref']:.2f}:d=0.40:alpha=1[ref]")
+    p.append(f"[{actual}][ref]overlay=enable='gte(t,{cfg['t_ref']:.2f})'[sref]")
+    actual = "sref"
+    # Resaltado dorado de la linea que se esta leyendo (karaoke)
+    for i in range(n):
+        t = cfg["tiempos"][i]
+        fin_g = t + cfg["paso"] * 0.95
+        idx = cfg["idx_gold"] + i
+        p.append(
+            f"[{idx}:v]format=rgba,fade=t=in:st={t:.2f}:d=0.25:alpha=1,"
+            f"fade=t=out:st={fin_g:.2f}:d=0.30:alpha=1[g{i}]"
+        )
+        p.append(f"[{actual}][g{i}]overlay[e{i}]")
+        actual = f"e{i}"
+    p.append(f"[{actual}]format=yuv420p[vs]")
+    # Pantalla final de descarga con zoom
+    p.append(
+        f"[{cfg['idx_cta']}:v]zoompan=z='1+0.05*on/{cfg['frames_c']}':d=1:s={W}x{H}:fps=30,"
+        f"format=yuv420p[vc]"
+    )
+    p.append("[vs][vc]concat=n=2:v=1:a=0,format=yuv420p[vc2]")
+    # Pista de progreso (fija) + barra que avanza
+    p.append(f"[{cfg['idx_pista']}:v]format=rgba[pista]")
+    p.append(f"[vc2][pista]overlay=0:0:shortest=0[vp]")
+    p.append(f"[{cfg['idx_barra']}:v]format=rgba[barra]")
+    p.append(
+        f"[vp][barra]overlay=x='w*t/{total:.3f}-w':y=0:eof_action=pass,"
+        f"format=yuv420p[v]"
+    )
+    # Audio: gancho + verso + cta
+    p.append(
+        f"[{cfg['idx_voz_h']}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"apad=whole_dur={dur_h:.2f}[ah]"
+    )
+    p.append(
+        f"[{cfg['idx_voz_v']}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"apad=whole_dur={dur_v:.2f}[av]"
+    )
+    p.append(
+        f"[{cfg['idx_voz_c']}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"apad=whole_dur={dur_c:.2f}[ac]"
+    )
+    p.append("[ah][av][ac]concat=n=3:v=0:a=1[voz]")
+    p.append(
+        f"[{cfg['idx_musica']}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"aloop=loop=-1:size=2e9,volume=0.70[mus]"
+    )
+    # Whoosh en la transicion verso -> cta
+    ms = int(max(scene1 - 0.25, 0) * 1000)
+    p.append(
+        f"[{cfg['idx_whoosh']}:a]aformat=sample_rates=44100:channel_layouts=stereo,"
+        f"adelay={ms}:all=1,volume=0.8[woo]"
+    )
+    p.append(
+        "[voz][mus][woo]amix=inputs=3:duration=first:dropout_transition=3:normalize=0,"
+        f"afade=t=out:st={total - 1.4:.2f}:d=1.4[a]"
+    )
+    return ";".join(p)
 
 
 def main():
@@ -280,44 +509,106 @@ def main():
     verso = versos[indice]
     print(f"Versículo {indice + 1}/{len(versos)}: {verso['ref']}")
 
-    img_v = render_versiculo(verso["ref"], verso["texto"], indice)
-    img_c = render_cta(indice)
-    p_v = tmp / "versiculo.png"
-    p_c = tmp / "cta.png"
-    img_v.save(p_v)
-    img_c.save(p_c)
+    rng = random.Random(indice * 17 + 5)
+    hook = rng.choice(HOOKS)
+    pie = rng.choice(PIES)
+    voz = VOICES[indice % len(VOICES)]
+    print(f"Gancho: {hook} | Pie: {pie} | Voz: {voz}")
 
+    cuerpo, lineas, y0 = composicion_versiculo(verso["texto"])
+    n = len(lineas)
+    y_ref = y0 + n * 82 + 60
+
+    # Imagenes
+    p_bg = tmp / "fondo_verso.png"
+    p_hook = tmp / "gancho.png"
+    p_ref = tmp / "referencia.png"
+    p_pista = tmp / "pista.png"
+    p_barra = tmp / "barra.png"
+    render_base(indice, pie).save(p_bg)
+    capa_hook(hook).save(p_hook)
+    capa_ref(verso["ref"], y_ref).save(p_ref)
+    capa_pista().save(p_pista)
+    capa_barra((212, 175, 90, 240)).save(p_barra)
+
+    p_lineas, p_gold = [], []
+    for i, linea in enumerate(lineas):
+        rl = tmp / f"linea_{i}.png"
+        rg = tmp / f"linea_gold_{i}.png"
+        capa_verso(cuerpo, [linea], y0 + i * 82).save(rl)
+        capa_verso(cuerpo, [linea], y0 + i * 82, color=(255, 224, 130, 255)).save(rg)
+        p_lineas.append(rl)
+        p_gold.append(rg)
+
+    p_cta = tmp / "cta.png"
+    render_cta(indice).save(p_cta)
+
+    # Voz: gancho, verso, cta (cada uno con su duracion real)
+    p_voz_h = tmp / "voz_gancho.mp3"
     p_voz_v = tmp / "voz_versiculo.mp3"
     p_voz_c = tmp / "voz_cta.mp3"
-    asyncio.run(tts(f"{verso['texto']}. {verso['ref']}.", p_voz_v))
-    asyncio.run(tts(CTA_TEXTO, p_voz_c))
+    asyncio.run(tts(hook + ".", p_voz_h, voz))
+    asyncio.run(tts(f"{verso['texto']}. {verso['ref']}.", p_voz_v, voz))
+    asyncio.run(tts(CTA_TEXTO, p_voz_c, voz))
 
-    dur_v = max(duracion_mp3(p_voz_v) + 1.8, 12.0)
+    dur_h = duracion_mp3(p_voz_h) + 0.6
+    dur_v = max(duracion_mp3(p_voz_v) + 3.4, 13.0)
     dur_c = duracion_mp3(p_voz_c) + 2.0
-    total = dur_v + dur_c
+    total = dur_h + dur_v + dur_c
+    scene1 = dur_h + dur_v
 
+    # Lineas mientras se lee el verso; resaltado dorado durante su lectura
+    tiempos, t_ref, paso = plan_tiempos(dur_h + 0.3, scene1 - 1.5, n)
+    print(f"Lineas: {n} | inicio {dur_h:.1f}s | paso {paso:.1f}s | ref {t_ref:.1f}s | total {total:.1f}s")
+
+    frames_1 = max(int(round(scene1 * 30)), 1)
+    frames_c = max(int(round(dur_c * 30)), 1)
+
+    # Musica + whoosh
     p_musica = tmp / "musica.wav"
-    generar_musica(p_musica, total + 1)
+    p_whoosh = tmp / "whoosh.wav"
+    escribir_wav(p_musica, generar_musica(total + 1))
+    generar_whoosh(p_whoosh)
+
+    # Indices de entrada
+    idx_pista = 3 + 2 * n
+    idx_barra = idx_pista + 1
+    idx_cta = idx_barra + 1
+    idx_voz_h = idx_cta + 1
+    idx_voz_v = idx_voz_h + 1
+    idx_voz_c = idx_voz_v + 1
+    idx_musica = idx_voz_c + 1
+    idx_whoosh = idx_musica + 1
+    idx_gold = 2 + n + 1  # tras fondo(0), gancho(1), lineas(2..2+n-1), ref(2+n)
+
+    cfg = dict(
+        n=n, tiempos=tiempos, t_ref=t_ref, paso=paso,
+        dur_h=dur_h, dur_v=dur_v, dur_c=dur_c, total=total,
+        frames_1=frames_1, frames_c=frames_c,
+        idx_gold=idx_gold, idx_cta=idx_cta, idx_pista=idx_pista, idx_barra=idx_barra,
+        idx_voz_h=idx_voz_h, idx_voz_v=idx_voz_v, idx_voz_c=idx_voz_c,
+        idx_musica=idx_musica, idx_whoosh=idx_whoosh,
+    )
+    fc = construir_filter(cfg)
+
+    entradas = ["-loop", "1", "-t", f"{scene1:.2f}", "-i", p_bg,
+                "-loop", "1", "-t", f"{scene1:.2f}", "-i", p_hook]
+    for ruta in p_lineas:
+        entradas += ["-loop", "1", "-t", f"{scene1:.2f}", "-i", ruta]
+    entradas += ["-loop", "1", "-t", f"{scene1:.2f}", "-i", p_ref]
+    for ruta in p_gold:
+        entradas += ["-loop", "1", "-t", f"{scene1:.2f}", "-i", ruta]
+    entradas += ["-loop", "1", "-t", f"{total:.2f}", "-i", p_pista]
+    entradas += ["-loop", "1", "-t", f"{total:.2f}", "-i", p_barra]
+    entradas += ["-loop", "1", "-t", f"{dur_c:.2f}", "-i", p_cta]
+    entradas += ["-i", p_voz_h, "-i", p_voz_v, "-i", p_voz_c, "-i", p_musica, "-i", p_whoosh]
 
     nombre = args.nombre or f"reel_{date.today().isoformat()}"
     p_video = salida / f"{nombre}.mp4"
 
     ffmpeg(
-        "-loop", "1", "-t", f"{dur_v:.2f}", "-i", p_v,
-        "-loop", "1", "-t", f"{dur_c:.2f}", "-i", p_c,
-        "-i", p_voz_v, "-i", p_voz_c, "-i", p_musica,
-        "-filter_complex",
-        (
-            f"[0:v]fps=30,format=yuv420p,settb=AVTB[v0];"
-            f"[1:v]fps=30,format=yuv420p,settb=AVTB[v1];"
-            f"[v0][v1]concat=n=2:v=1:a=0,format=yuv420p[v];"
-            f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,apad=whole_dur={dur_v:.2f}[a0];"
-            f"[3:a]aformat=sample_rates=44100:channel_layouts=stereo,apad=whole_dur={dur_c:.2f}[a1];"
-            f"[a0][a1]concat=n=2:v=0:a=1,volume=1.0[voz];"
-            f"[4:a]aformat=sample_rates=44100:channel_layouts=stereo,aloop=loop=-1:size=2e9,volume=0.75[mus];"
-            f"[voz][mus]amix=inputs=2:duration=first:dropout_transition=3:normalize=0,"
-            f"afade=t=out:st={total - 1.4:.2f}:d=1.4[a]"
-        ),
+        *entradas,
+        "-filter_complex", fc,
         "-map", "[v]", "-map", "[a]",
         "-c:v", "libx264", "-preset", "medium", "-crf", "22",
         "-c:a", "aac", "-b:a", "128k",
@@ -327,15 +618,12 @@ def main():
     )
 
     caption = (
-        f"{verso['texto']}\n\n-- {verso['ref']} --\n\n"
-        f"Descarga la app Biblia+ gratis (toda la Biblia, audiolibros, planes de lectura):\n"
-        f"{PLAY_URL}\n\n"
-        f"Y en el enlace de nuestra biografía.\n\n"
-        f"#biblia #jesus #cristiano #fe #dios #palabradedios #versiculo "
-        f"#versiculedeldia #evangelio #oracion #amor #esperanza #santoespiritu "
-        f"#frasesbiblicas #bible #bibleverse #verseoftheday #dailyverse "
-        f"#jesuschrist #godisgood #faith #christian #christianity #scripture "
-        f"#inspirational"
+        f"{hook}.\n\n"
+        f"“{verso['texto']}”\n\n-- {verso['ref']} --\n\n"
+        f"¿Cuál es tu versículo favorito? Comenta 👇\n\n"
+        f"📲 Descarga Biblia+ gratis — enlace en la biografía\n\n"
+        f"#biblia #versiculo #jesus #fe #dios #palabradedios #oracion "
+        f"#bibleverse #faith #christian"
     )
     (tmp / "caption.txt").write_text(caption, encoding="utf-8")
     print(f"VIDEO: {p_video}")
