@@ -18,14 +18,18 @@ if not IDIOMA:
 SUFIJO = f"_{IDIOMA.upper()}" if IDIOMA else ""
 
 # Cuenta por idioma: IG_TOKEN_ES / IG_USER_ID_ES, IG_TOKEN_EN, IG_TOKEN_FR...
-# Si falta la específica, se usa la cuenta principal (IG_TOKEN / IG_USER_ID).
+# - Idioma sin token específico: solo 'es' (o desconocido) usa la cuenta principal.
+# - 'en' y 'fr' SIN token propio: se omite la publicación (esa cuenta es solo español).
 TOKEN_ESPECIFICO = os.environ.get(f"IG_TOKEN{SUFIJO}", "")
 if TOKEN_ESPECIFICO:
     TOKEN = TOKEN_ESPECIFICO
     IG_USER_ID = os.environ.get(f"IG_USER_ID{SUFIJO}", "")
-else:
+elif IDIOMA in ("", "es"):
     TOKEN = os.environ.get("IG_TOKEN", "")
     IG_USER_ID = os.environ.get("IG_USER_ID", "") or "17841444271733710"
+else:
+    TOKEN = ""
+    IG_USER_ID = ""
 
 
 def exigir(condicion, mensaje):
@@ -49,6 +53,13 @@ def refrescar_token(token):
 
 
 def main():
+    if not TOKEN and IDIOMA in ("en", "fr"):
+        print(
+            f"Aviso: sin cuenta configurada para '{IDIOMA}' "
+            f"(falta IG_TOKEN_{IDIOMA.upper()}). Se OMITE la publicación; "
+            "la cuenta principal es solo español."
+        )
+        sys.exit(0)
     exigir(TOKEN, "Falta la variable IG_TOKEN")
     exigir(VIDEO_URL, "Falta la variable VIDEO_URL (HTTPS público del vídeo)")
     exigir(CAPTION, "Falta la variable CAPTION")

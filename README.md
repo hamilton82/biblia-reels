@@ -14,6 +14,8 @@ Rota automáticamente **es → en → fr → es…** (1 ejecución cada 6h, 4 al
 | `fr` | 150 | Louis Segond 1910 | `verses_fr.json` |
 
 - Cada ejecución escribe `build/idioma.txt` → `publicar.py` publica en la cuenta de ese idioma.
+- **Mientras no existan las cuentas EN/FR**: solo se publican los reels en español
+  (~1-2 al día); los de inglés/francés se generan pero se omiten al publicar.
 - Para forzar un idioma: `python generar.py --idioma en --nombre prueba`.
 - El estado (versículo y contador de rotación) vive en `estado.json`.
 
@@ -29,8 +31,9 @@ Rota automáticamente **es → en → fr → es…** (1 ejecución cada 6h, 4 al
 | 🇫🇷 Francés | `IG_TOKEN_FR` | `IG_USER_ID_FR` |
 
 **Comportamiento:**
-- Si falta `IG_TOKEN_<IDIOMA>`, se publica en la cuenta principal (`IG_TOKEN`).
-  → Puedes dejarlo así hasta crear las cuentas nuevas; no se rompe nada.
+- La **cuenta principal (`IG_TOKEN`) solo publica reels en español**.
+- Si falta `IG_TOKEN_EN` / `IG_TOKEN_FR`, ese reel **se omite** (la ejecución
+  termina bien, sin publicar nada) hasta que configures la cuenta de ese idioma.
 - Si existe `IG_TOKEN_<IDIOMA>` pero falta `IG_USER_ID_<IDIOMA>`, el workflow
   **falla con un mensaje claro** en vez de publicar en la cuenta equivocada.
 
