@@ -68,8 +68,16 @@ jobs:
 
       - name: Publicar en Instagram
         env:
+          # Cuenta principal (español / fallback si falta la específica)
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          # Cuentas por idioma (se usan si están configuradas)
+          IG_TOKEN_ES: ${{ secrets.IG_TOKEN_ES }}
+          IG_USER_ID_ES: ${{ secrets.IG_USER_ID_ES }}
+          IG_TOKEN_EN: ${{ secrets.IG_TOKEN_EN }}
+          IG_USER_ID_EN: ${{ secrets.IG_USER_ID_EN }}
+          IG_TOKEN_FR: ${{ secrets.IG_TOKEN_FR }}
+          IG_USER_ID_FR: ${{ secrets.IG_USER_ID_FR }}
           VIDEO_URL: ${{ steps.despliegue.outputs.page_url }}reel.mp4
         run: |
           export CAPTION="$(cat build/caption.txt)"

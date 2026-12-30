@@ -5,10 +5,27 @@ import time
 import requests
 
 BASE = "https://graph.instagram.com"
-TOKEN = os.environ.get("IG_TOKEN", "")
-IG_USER_ID = os.environ.get("IG_USER_ID", "17841444271733710")
 VIDEO_URL = os.environ.get("VIDEO_URL", "")
 CAPTION = os.environ.get("CAPTION", "")
+
+# Idioma del reel que se va a publicar (lo escribe generar.py)
+IDIOMA = os.environ.get("IDIOMA", "").strip().lower()
+if not IDIOMA:
+    try:
+        IDIOMA = open("build/idioma.txt", encoding="utf-8").read().strip().lower()
+    except OSError:
+        IDIOMA = ""
+SUFIJO = f"_{IDIOMA.upper()}" if IDIOMA else ""
+
+# Cuenta por idioma: IG_TOKEN_ES / IG_USER_ID_ES, IG_TOKEN_EN, IG_TOKEN_FR...
+# Si falta la específica, se usa la cuenta principal (IG_TOKEN / IG_USER_ID).
+TOKEN_ESPECIFICO = os.environ.get(f"IG_TOKEN{SUFIJO}", "")
+if TOKEN_ESPECIFICO:
+    TOKEN = TOKEN_ESPECIFICO
+    IG_USER_ID = os.environ.get(f"IG_USER_ID{SUFIJO}", "")
+else:
+    TOKEN = os.environ.get("IG_TOKEN", "")
+    IG_USER_ID = os.environ.get("IG_USER_ID", "") or "17841444271733710"
 
 
 def exigir(condicion, mensaje):
@@ -35,6 +52,12 @@ def main():
     exigir(TOKEN, "Falta la variable IG_TOKEN")
     exigir(VIDEO_URL, "Falta la variable VIDEO_URL (HTTPS público del vídeo)")
     exigir(CAPTION, "Falta la variable CAPTION")
+    if TOKEN_ESPECIFICO:
+        exigir(
+            IG_USER_ID,
+            f"Falta IG_USER_ID{SUFIJO}: hay token para el idioma '{IDIOMA}' pero no el ID de su cuenta",
+        )
+    print(f"Idioma: {IDIOMA or 'desconocido'} | Cuenta IG: {IG_USER_ID}")
 
     token = refrescar_token(TOKEN)
 

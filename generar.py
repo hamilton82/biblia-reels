@@ -620,6 +620,8 @@ def main():
 
     idioma = args.idioma or ["es", "en", "fr"][estado.get("runs", 0) % 3]
     lang = IDIOMAS[idioma]
+    # Deja constancia del idioma para publicar.py (cuenta IG por idioma)
+    (tmp / "idioma.txt").write_text(idioma, encoding="utf-8")
 
     versos = json.loads((ROOT / lang["versos"]).read_text(encoding="utf-8"))
     ultimo = estado.get(idioma, -1)
